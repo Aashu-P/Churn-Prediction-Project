@@ -1,91 +1,90 @@
-import streamlit as st
-import pandas as pd
+from pathlib import Path
+
 import joblib
+import pandas as pd
+import streamlit as st
 
-preprocessor = joblib.load("models/preprocessor.pkl")
-model = joblib.load("models/xgb_model.pkl")
-threshold = joblib.load("models/threshold.pkl")
-
-st.title("Customer Churn Prediction Demo")
-
-st.write("Enter customer information. Missing values are allowed.")
-
-# Select boxes
-Gender = st.selectbox("Gender", ["Male", "Female", None])
-Senior = st.selectbox("Senior Citizen", ['Yes', 'No', None])
-Senior_val = (
-   1 if Senior == 'Yes' else
-   0 if Senior == 'No' else
-   None)
-Partner = st.selectbox("Partner", ["Yes", "No", None])
-Dependents = st.selectbox("Dependents", ["Yes", "No", None])
-Phone = st.selectbox("Phone Service", ["Yes", "No", None])
-Multiple_lines = st.selectbox("Multiple Lines", ["Yes", "No", "No phone service", None])
-Internet = st.selectbox("Internet Service", ["DSL", "Fiber optic", "No", None])
-OnlineSecurity = st.selectbox('Online Service', ['Yes', 'No', 'No internet service', None])
-OnlineBackup = st.selectbox('Online Backup', ['Yes', 'No', 'No internet service', None])
-DeviceProtection = st.selectbox('Device Protection', ['Yes', 'No', 'No internet service', None])
-TechSupport = st.selectbox('Tech Support', ['Yes', 'No', 'No internet service', None])
-StreamingTV = st.selectbox('Streaming TV', ['Yes', 'No', 'No internet service', None])
-StreamingMovies = st.selectbox('Streaming Movies', ['Yes', 'No', 'No internet service', None])
-Contract = st.selectbox("Contract Type", ["Month-to-month", "One year", "Two year", None])
-PaperlessBilling = st.selectbox("Paperless Billing", ["Yes", "No", None])
-PaymentMethod = st.selectbox("Payment Method", ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)", None])
-# Number inputs
-Monthly_missing = st.checkbox("Monthly Charges missing")
-if Monthly_missing:
-    Monthly = None
-else:
-    Monthly = st.number_input("Monthly Charges", min_value=0.0, value=70.0)
-
-Tenure_missing = st.checkbox("Tenure missing")
-if Tenure_missing:
-    Tenure = None
-else:
-    Tenure = st.number_input("Tenure (months)", min_value=0, value=5)
-
-Total_missing = st.checkbox("Total Charges missing")
-if Total_missing:
-    Total = None
-else:
-    Total = st.number_input("Total Charges", min_value=0.0, value=400.0)
+from churn import score_customers
 
 
-# Prediction button
-input_values = [Gender, Senior_val, Partner, Dependents, Tenure, Phone,
-                Multiple_lines, Internet, OnlineSecurity, OnlineBackup,
-                DeviceProtection, TechSupport, StreamingTV, StreamingMovies,
-                Contract, PaperlessBilling, PaymentMethod, Monthly, Total]
-missing_count = sum(x is None for x in input_values)
+@st.cache_resource
+def load_model():
+    return joblib.load(Path(__file__).resolve().parent / "models" / "churn_model.pkl")
 
-if st.button("Predict Churn"):
-    user_input = pd.DataFrame([{
-        "gender": Gender,
-        "SeniorCitizen": Senior_val,
-        "Partner": Partner,
-        "Dependents": Dependents,
-        "tenure": Tenure,
-        "PhoneService": Phone,
-        "MultipleLines": Multiple_lines,
-        "InternetService": Internet,
-        "OnlineSecurity": OnlineSecurity,
-        "OnlineBackup": OnlineBackup,
-        "DeviceProtection": DeviceProtection,
-        "TechSupport": TechSupport,
-        "StreamingTV": StreamingTV,
-        "StreamingMovies": StreamingMovies,
-        "Contract": Contract,
-        "PaperlessBilling": PaperlessBilling,
-        "PaymentMethod": PaymentMethod,
-        "MonthlyCharges": Monthly,
-        "TotalCharges": Total
-    }])
+
+artifact = load_model()
+st.title("Customer Churn Prediction")
+st.write("Estimate churn risk and see whether to flag a customer for retention review.")
+st.caption("Use sample values. Leave any unknown fields blank.")
+
+yes_no = ["Yes", "No"]
+internet_add_on = ["Yes", "No", "No internet service"]
+
+with st.form("customer"):
+    st.subheader("Account and billing")
+    tenure = st.number_input("Tenure (months)", min_value=0, value=None, placeholder="e.g. 5")
+    monthly_charges = st.number_input("Monthly charges", min_value=0.0, value=None, placeholder="e.g. 70")
+    total_charges = st.number_input("Total charges", min_value=0.0, value=None, placeholder="e.g. 350")
+    contract = st.selectbox("Contract", ["Month-to-month", "One year", "Two year"], index=None)
+    paperless = st.selectbox("Paperless billing", yes_no, index=None)
+    payment_method = st.selectbox(
+        "Payment method",
+        ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"],
+        index=None,
+    )
+
+    st.subheader("Services")
+    phone = st.selectbox("Phone service", yes_no, index=None)
+    multiple_lines = st.selectbox("Multiple lines", ["Yes", "No", "No phone service"], index=None)
+    internet = st.selectbox("Internet service", ["DSL", "Fiber optic", "No"], index=None)
+    online_security = st.selectbox("Online security", internet_add_on, index=None)
+    online_backup = st.selectbox("Online backup", internet_add_on, index=None)
+    device_protection = st.selectbox("Device protection", internet_add_on, index=None)
+    tech_support = st.selectbox("Tech support", internet_add_on, index=None)
+    streaming_tv = st.selectbox("Streaming TV", internet_add_on, index=None)
+    streaming_movies = st.selectbox("Streaming movies", internet_add_on, index=None)
+
+    st.subheader("Customer details")
+    gender = st.selectbox("Gender", ["Male", "Female"], index=None)
+    senior = st.selectbox("Senior citizen", yes_no, index=None)
+    partner = st.selectbox("Partner", yes_no, index=None)
+    dependents = st.selectbox("Dependents", yes_no, index=None)
+    submitted = st.form_submit_button("Score customer")
+
+if submitted:
+    customer = {
+        "gender": gender,
+        "SeniorCitizen": {"Yes": 1, "No": 0}.get(senior),
+        "Partner": partner,
+        "Dependents": dependents,
+        "tenure": tenure,
+        "PhoneService": phone,
+        "MultipleLines": multiple_lines,
+        "InternetService": internet,
+        "OnlineSecurity": online_security,
+        "OnlineBackup": online_backup,
+        "DeviceProtection": device_protection,
+        "TechSupport": tech_support,
+        "StreamingTV": streaming_tv,
+        "StreamingMovies": streaming_movies,
+        "Contract": contract,
+        "PaperlessBilling": paperless,
+        "PaymentMethod": payment_method,
+        "MonthlyCharges": monthly_charges,
+        "TotalCharges": total_charges,
+    }
+    missing_count = sum(value is None for value in customer.values())
+    if missing_count == len(customer):
+        st.warning("Enter at least one customer detail to score.")
+        st.stop()
+
+    # shortcut: this warning uses a field count, revisit with measured missing-data performance.
     if missing_count > 6:
-        st.warning(f'{missing_count} fields are missing. Prediction may be unreliable.')
+        st.warning(f"{missing_count} fields are blank. Treat this score with caution.")
 
-    X_processed = preprocessor.transform(user_input)
-    prob = model.predict_proba(X_processed)[:, 1][0]
-    pred = "Yes" if prob >= threshold else "No"
-
-    st.write(f"**Churn Probability:** {prob:.2%}")
-    st.write(f"**Predicted Churn:** {pred}")
+    score = score_customers(pd.DataFrame([customer]), artifact["preprocessor"], artifact["model"])[0]
+    threshold = artifact["threshold"]
+    flag = "Yes" if score >= threshold else "No"
+    st.metric("Churn risk score", f"{score:.3f}")
+    st.write(f"**Flag for retention review? {flag}**")
+    st.caption(f"{artifact['model_name']} flags scores of {threshold:.3f} or higher. Scores are uncalibrated.")
