@@ -29,6 +29,11 @@ Each model uses its own validation-selected cutoff. Average precision summarizes
 
 Random forest ranked customers slightly better overall on this test set. XGBoost had higher precision at the chosen operating point. Its list contained 273 customers who stayed and missed 76 who churned. This is an estimate of review workload and detection on the sample. Real retention impact would require measuring whether outreach changes customer behavior.
 
+## Explain the model
+
+- **Across customers.** I shuffle one input at a time on the held-out test set and measure how much average precision drops. Contract type and tenure ranked highest, with mean drops of 0.136 and 0.109. Related fields can share predictive information.
+- **For one customer.** The demo shows the five largest TreeSHAP contributions alongside the score and outreach flag. I group one-hot columns back into fields like Contract so the chart is easy to read. Positive contributions raise the model score and negative ones lower it. These values explain the prediction in log-odds and use filled-in values for blank fields.
+
 ## Run locally
 
 Use Python 3.12. From the repository root:
@@ -44,7 +49,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-The app accepts raw customer details and returns a churn risk score and a flag for retention review. The fitted model, preprocessor, and cutoff are bundled in `models/churn_model.pkl`, so the demo runs without retraining.
+The app accepts raw customer details and returns a churn risk score, a flag for retention review, and the factors that moved that score. The fitted model, preprocessor, cutoff, and global importance ranking are bundled in `models/churn_model.pkl`, so the demo runs without retraining.
 
 To reproduce the analysis, install JupyterLab in that environment with `python -m pip install jupyterlab`, launch it with `python -m jupyterlab`, and run the notebooks in order.
 
@@ -52,7 +57,7 @@ To reproduce the analysis, install JupyterLab in that environment with `python -
 | --- | --- |
 | [01 · EDA](notebooks/01_eda.ipynb) | Check data quality, class balance, and churn rates by contract |
 | [02 · Feature engineering](notebooks/02_Feature_Eng.ipynb) | Explore manual encodings before building the fitted pipeline |
-| [03 · Modeling](notebooks/03_Modeling.ipynb) | Train three models, pick validation cutoffs, evaluate on test, and export the bundle |
+| [03 · Modeling](notebooks/03_Modeling.ipynb) | Compare models, evaluate on test, explain predictions, and export the bundle |
 | [04 · Inference demo](notebooks/04_Demo.ipynb) | Score example customers and check missing and unseen inputs |
 
 ## What I would validate before rollout
