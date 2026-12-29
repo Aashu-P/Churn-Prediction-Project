@@ -2,7 +2,7 @@
 
 I built a churn scoring workflow to help a telecom retention team decide which customers to review for outreach. On a held-out test set of 1,409 customers, the selected XGBoost model flagged 571 customers and caught **298 of 374 churners (79.7% recall)**. Of the flagged customers, **52.2% churned**.
 
-[Modeling notebook](notebooks/03_Modeling.ipynb) · [Run the Streamlit demo locally](#run-locally)
+[Live Streamlit demo](https://telcochurnxgb.streamlit.app/) · [Modeling notebook](notebooks/03_Modeling.ipynb) · [Run locally](#run-locally)
 
 ## Data and business goal
 
@@ -49,7 +49,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-The app accepts raw customer details and returns a churn risk score, a flag for retention review, and the factors that moved that score. The fitted model, preprocessor, cutoff, and global importance ranking are bundled in `models/churn_model.pkl`, so the demo runs without retraining.
+Select **Try a sample customer** to fill in a profile and see the churn risk score, retention flag, and factors that moved the score. Edit the form to score a different customer. The fitted model, preprocessor, cutoff, and global importance ranking are bundled in `models/churn_model.pkl`, so the demo runs without retraining.
 
 To reproduce the analysis, install JupyterLab in that environment with `python -m pip install jupyterlab`, launch it with `python -m jupyterlab`, and run the notebooks in order.
 
